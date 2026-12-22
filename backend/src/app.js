@@ -7,6 +7,7 @@ const morgan = require("morgan");
 const customerRoutes = require("./routes/customerRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const webhookRoutes = require("./routes/webhookRoutes");
+const reconciliationRoutes = require("./routes/reconciliationRoutes");
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.use(morgan("dev"));
 app.use("/api/customers", customerRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
 app.use("/api/webhooks", webhookRoutes);
+app.use("/api/reconciliation", reconciliationRoutes);
 
 // Health check API
 app.get("/api/health", (req, res) => {
