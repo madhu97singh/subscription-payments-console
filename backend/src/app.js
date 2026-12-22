@@ -5,6 +5,7 @@ const morgan = require("morgan");
 
 // Routes
 const customerRoutes = require("./routes/customerRoutes");
+const subscriptionRoutes = require("./routes/subscriptionRoutes");
 
 const app = express();
 
@@ -14,6 +15,7 @@ app.use(cors());
 app.use(express.json());
 app.use(morgan("dev"));
 app.use("/api/customers", customerRoutes);
+app.use("/api/subscriptions", subscriptionRoutes);
 
 // Health check API
 app.get("/api/health", (req, res) => {
