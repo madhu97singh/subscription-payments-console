@@ -20,11 +20,17 @@ Invoice.belongsTo(Subscription, { foreignKey: "subscription_id" });
 Invoice.hasMany(Payment, { foreignKey: "invoice_id" });
 Payment.belongsTo(Invoice, { foreignKey: "invoice_id" });
 
+const WebhookEvent = require("../../models/webhookevent")(
+    sequelize,
+    DataTypes
+);
+
 module.exports = {
     sequelize,
     Plan,
     Customer,
     Subscription,
     Invoice,
-    Payment
+    Payment,
+    WebhookEvent
 };

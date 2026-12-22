@@ -6,16 +6,22 @@ const morgan = require("morgan");
 // Routes
 const customerRoutes = require("./routes/customerRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
+const webhookRoutes = require("./routes/webhookRoutes");
 
 const app = express();
 
 // Middlewares
 app.use(helmet());
 app.use(cors());
-app.use(express.json());
+app.use(express.json({
+    verify: (req, res, buf) => {
+        req.rawBody = Buffer.from(buf);
+    }
+}));
 app.use(morgan("dev"));
 app.use("/api/customers", customerRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
+app.use("/api/webhooks", webhookRoutes);
 
 // Health check API
 app.get("/api/health", (req, res) => {
