@@ -3,6 +3,9 @@ const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 
+// Routes
+const customerRoutes = require("./routes/customerRoutes");
+
 const app = express();
 
 // Middlewares
@@ -10,6 +13,7 @@ app.use(helmet());
 app.use(cors());
 app.use(express.json());
 app.use(morgan("dev"));
+app.use("/api/customers", customerRoutes);
 
 // Health check API
 app.get("/api/health", (req, res) => {
