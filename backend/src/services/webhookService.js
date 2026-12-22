@@ -1,3 +1,4 @@
+
 const { UniqueConstraintError } = require("sequelize");
 
 const {
@@ -5,31 +6,68 @@ const {
     Payment,
     Invoice,
     Subscription,
-    WebhookEvent
+    WebhookEvent,
+    AuditLog
 } = require("../config/models");
+
+// Common audit helper
+const createAudit = async (data, transaction = null) => {
+    return AuditLog.create({
+        actor_type: "system",
+        actor_id: null,
+        ...data
+    }, transaction ? { transaction } : {});
+};
+
+// Update status and log only actual changes
+const updateWithAudit = async (
+    instance,
+    entityType,
+    action,
+    newStatus,
+    transaction,
+    metadata = {}
+) => {
+    const oldStatus = instance.status;
+
+    if (oldStatus === newStatus) {
+        return false;
+    }
+
+    await instance.update({
+        status: newStatus
+    }, { transaction });
+
+    await createAudit({
+        action,
+        entity_type: entityType,
+        entity_id: String(instance.id),
+        before_data: { status: oldStatus },
+        after_data: { status: newStatus },
+        metadata
+    }, transaction);
+
+    return true;
+};
 
 exports.processWebhook = async (event) => {
     const transaction = await sequelize.transaction();
 
     try {
-        // Lock payment to prevent concurrent state updates
         const payment = await Payment.findOne({
-            where: { gateway_payment_id: event.paymentId },
+            where: {
+                gateway_payment_id: event.paymentId
+            },
             transaction,
             lock: transaction.LOCK.UPDATE
         });
 
         if (!payment) {
-            console.error("Webhook payment lookup failed:", {
-                receivedPaymentId: event.paymentId
-            });
-
             throw new Error(
-                `Payment not found for gateway_payment_id: ${event.paymentId}`
+                `Payment not found: ${event.paymentId}`
             );
         }
 
-        // Validate payment amount and currency
         if (
             BigInt(event.amount) !== BigInt(payment.amount_minor) ||
             event.currency !== payment.currency
@@ -37,7 +75,11 @@ exports.processWebhook = async (event) => {
             throw new Error("Payment amount or currency mismatch");
         }
 
-        // Insert event. Unique event_id prevents duplicate processing.
+        const invoice = await Invoice.findByPk(
+            payment.invoice_id,
+            { transaction }
+        );
+
         const webhookEvent = await WebhookEvent.create({
             event_id: event.id,
             payment_id: event.paymentId,
@@ -51,30 +93,30 @@ exports.processWebhook = async (event) => {
 
         if (event.type === "payment.succeeded") {
 
-            // Never undo a refund.
             if (payment.status === "refunded") {
                 processingStatus = "ignored";
+
             } else {
-                await payment.update({
-                    status: "succeeded"
-                }, { transaction });
+                await updateWithAudit(
+                    payment, "payment", "payment.succeeded",
+                    "succeeded", transaction, { eventId: event.id }
+                );
 
-                const invoice = await Invoice.findByPk(payment.invoice_id, {
-                    transaction
-                });
-
-                await invoice.update({
-                    status: "paid"
-                }, { transaction });
+                await updateWithAudit(
+                    invoice, "invoice", "invoice.paid",
+                    "paid", transaction, { eventId: event.id }
+                );
 
                 const subscription = await Subscription.findByPk(
                     invoice.subscription_id,
                     { transaction }
                 );
 
-                await subscription.update({
-                    status: "active"
-                }, { transaction });
+                await updateWithAudit(
+                    subscription, "subscription",
+                    "subscription.activated",
+                    "active", transaction, { eventId: event.id }
+                );
             }
 
         } else if (event.type === "payment.failed") {
@@ -86,33 +128,28 @@ exports.processWebhook = async (event) => {
                 processingStatus = "ignored";
 
             } else {
-                await payment.update({
-                    status: "failed"
-                }, { transaction });
+                await updateWithAudit(
+                    payment, "payment", "payment.failed",
+                    "failed", transaction, { eventId: event.id }
+                );
 
-                const invoice = await Invoice.findByPk(payment.invoice_id, {
-                    transaction
-                });
-
-                await invoice.update({
-                    status: "failed"
-                }, { transaction });
+                await updateWithAudit(
+                    invoice, "invoice", "invoice.failed",
+                    "failed", transaction, { eventId: event.id }
+                );
             }
 
         } else if (event.type === "payment.refunded") {
 
-            // Refund is a terminal state, even if success arrives later.
-            await payment.update({
-                status: "refunded"
-            }, { transaction });
+            await updateWithAudit(
+                payment, "payment", "payment.refunded",
+                "refunded", transaction, { eventId: event.id }
+            );
 
-            const invoice = await Invoice.findByPk(payment.invoice_id, {
-                transaction
-            });
-
-            await invoice.update({
-                status: "refunded"
-            }, { transaction });
+            await updateWithAudit(
+                invoice, "invoice", "invoice.refunded",
+                "refunded", transaction, { eventId: event.id }
+            );
 
         } else {
             throw new Error("Unsupported event type");
@@ -121,6 +158,19 @@ exports.processWebhook = async (event) => {
         await webhookEvent.update({
             processing_status: processingStatus
         }, { transaction });
+
+        // Log ignored and anomalous events
+        if (["ignored", "anomaly"].includes(processingStatus)) {
+            await createAudit({
+                action: `webhook.${processingStatus}`,
+                entity_type: "webhook_event",
+                entity_id: event.id,
+                metadata: {
+                    eventType: event.type,
+                    paymentId: event.paymentId
+                }
+            }, transaction);
+        }
 
         await transaction.commit();
 
@@ -132,11 +182,21 @@ exports.processWebhook = async (event) => {
     } catch (error) {
         await transaction.rollback();
 
-        // Another request may have inserted the same event.
+        // Duplicate webhook: record it outside the rolled-back transaction
         if (
             error instanceof UniqueConstraintError ||
             error.name === "SequelizeUniqueConstraintError"
         ) {
+            await createAudit({
+                action: "webhook.duplicate",
+                entity_type: "webhook_event",
+                entity_id: String(event.id),
+                metadata: {
+                    paymentId: event.paymentId,
+                    eventType: event.type
+                }
+            });
+
             return {
                 duplicate: true,
                 processingStatus: "ignored"

@@ -25,6 +25,11 @@ const WebhookEvent = require("../../models/webhookevent")(
     DataTypes
 );
 
+const AuditLog = require("../../models/auditlog")(
+    sequelize,
+    DataTypes
+);
+
 module.exports = {
     sequelize,
     Plan,
@@ -32,5 +37,6 @@ module.exports = {
     Subscription,
     Invoice,
     Payment,
-    WebhookEvent
+    WebhookEvent,
+    AuditLog
 };
