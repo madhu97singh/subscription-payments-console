@@ -8,6 +8,7 @@ const customerRoutes = require("./routes/customerRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const webhookRoutes = require("./routes/webhookRoutes");
 const reconciliationRoutes = require("./routes/reconciliationRoutes");
+const accessRoutes = require("./routes/accessRoutes");
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.use("/api/customers", customerRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
 app.use("/api/webhooks", webhookRoutes);
 app.use("/api/reconciliation", reconciliationRoutes);
+app.use("/api/access", accessRoutes);
 
 // Health check API
 app.get("/api/health", (req, res) => {
