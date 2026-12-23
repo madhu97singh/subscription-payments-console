@@ -7,22 +7,30 @@ const BATCH_SIZE = 1000;
 exports.runReconciliation = async (rows) => {
     const transaction = await sequelize.transaction();
 
-    let run;
-
     try {
         const now = new Date();
 
-        const [result] = await sequelize.query(`
+        const [result, metadata] = await sequelize.query(`
             INSERT INTO reconciliation_runs
             (status, total_records, total_mismatches,
-             started_at, created_at, updated_at)
+            started_at, created_at, updated_at)
             VALUES ('processing', 0, 0, ?, ?, ?)
         `, {
             replacements: [now, now, now],
+            type: QueryTypes.INSERT,
             transaction
         });
 
-        const runId = result.insertId;
+        console.log("INSERT RESULT:", result);
+        console.log("INSERT METADATA:", metadata);
+
+        const runId = result || metadata?.insertId;
+
+        if (!runId) {
+            throw new Error("Failed to generate reconciliation run ID");
+        }
+
+        console.log("Created reconciliation Run ID:", runId);
 
         // Bulk insert records in batches.
         for (let i = 0; i < rows.length; i += BATCH_SIZE) {

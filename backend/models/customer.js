@@ -17,6 +17,11 @@ module.exports = (sequelize, DataTypes) => {
         phone: {
             type: DataTypes.STRING(20),
             allowNull: true
+        },
+        is_active: {
+            type: DataTypes.BOOLEAN,
+            defaultValue: true,
+            allowNull: false
         }
     }, {
         tableName: "customers",

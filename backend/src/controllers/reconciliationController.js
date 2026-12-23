@@ -114,9 +114,8 @@ exports.uploadSettlement = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message: "Reconciliation failed"
+            message: error.message
         });
-
     } finally {
         if (req.file && fs.existsSync(req.file.path)) {
             fs.unlinkSync(req.file.path);

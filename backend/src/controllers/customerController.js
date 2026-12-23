@@ -1,4 +1,4 @@
-const { Customer } = require("../config/models");
+const { Customer, Subscription } = require("../config/models");
 
 exports.createCustomer = async (req, res) => {
     try {
@@ -41,7 +41,10 @@ exports.createCustomer = async (req, res) => {
 exports.getCustomers = async (req, res) => {
     try {
         const customers = await Customer.findAll({
-            order: [["created_at", "DESC"]]
+            // order: [["created_at", "DESC"]]
+            where: {
+                is_active: true
+            }
         });
 
         return res.status(200).json({
@@ -132,17 +135,29 @@ exports.deleteCustomer = async (req, res) => {
             });
         }
 
-        await customer.destroy();
+        if (!customer.is_active) {
+            return res.status(400).json({
+                success: false,
+                message: "Customer is already inactive"
+            });
+        }
+
+        await customer.update({
+            is_active: false
+        });
 
         return res.status(200).json({
             success: true,
-            message: "Customer deleted successfully"
+            message: "Customer deactivated successfully"
         });
 
     } catch (error) {
+        console.error("Deactivate Customer Error:", error);
+
         return res.status(500).json({
             success: false,
-            message: "Failed to delete customer"
+            message: "Failed to deactivate customer",
+            error: error.message
         });
     }
 };
