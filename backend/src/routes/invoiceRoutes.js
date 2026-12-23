@@ -7,5 +7,6 @@ const invoiceController = require(
 );
 
 router.get("/", invoiceController.getInvoices);
+router.get("/:id", invoiceController.getInvoiceById);
 
 module.exports = router;

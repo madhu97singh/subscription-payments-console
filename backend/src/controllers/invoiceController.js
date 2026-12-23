@@ -196,3 +196,52 @@ exports.getInvoices = async (req, res) => {
         });
     }
 };
+
+exports.getInvoiceById = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!/^\d+$/.test(id) || Number(id) < 1) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid invoice ID"
+            });
+        }
+
+        const invoice = await sequelize.query(`
+            SELECT
+                i.*,
+                s.customer_id,
+                s.plan_id,
+                p.name AS plan_name
+            FROM invoices i
+            INNER JOIN subscriptions s ON s.id = i.subscription_id
+            INNER JOIN plans p ON p.id = s.plan_id
+            WHERE i.id = :id
+            LIMIT 1
+        `, {
+            replacements: { id },
+            type: QueryTypes.SELECT
+        });
+
+        if (!invoice.length) {
+            return res.status(404).json({
+                success: false,
+                message: "Invoice not found"
+            });
+        }
+
+        return res.json({
+            success: true,
+            data: invoice[0]
+        });
+
+    } catch (error) {
+        console.error("Invoice detail error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch invoice"
+        });
+    }
+};
