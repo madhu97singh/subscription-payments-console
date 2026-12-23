@@ -41,6 +41,37 @@ exports.uploadSettlement = async (req, res) => {
             "status"
         ];
 
+        const paymentIds = new Set();
+
+        for (const row of rows) {
+            const id = String(row.paymentId || "").trim();
+
+            if (
+                !id ||
+                !/^\d+$/.test(String(row.amount)) ||
+                !row.currency ||
+                !["succeeded", "failed", "refunded", "pending"]
+                    .includes(String(row.status).toLowerCase()) ||
+                (row.settledOn && isNaN(Date.parse(row.settledOn)))
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid settlement record",
+                    paymentId: id
+                });
+            }
+
+            if (paymentIds.has(id)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Duplicate payment ID in CSV",
+                    paymentId: id
+                });
+            }
+
+            paymentIds.add(id);
+        }
+
         const missingColumns = requiredColumns.filter(
             column => !Object.keys(rows[0] || {}).includes(column)
         );
