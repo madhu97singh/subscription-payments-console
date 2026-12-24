@@ -1,6 +1,11 @@
+const { QueryTypes, Op } = require("sequelize");
 
-const { sequelize } = require("../config/models");
-const { QueryTypes } = require("sequelize");
+const {
+  sequelize,
+  Payment,
+  WebhookEvent,
+  AuditLog
+} = require("../config/models");
 
 exports.getInvoices = async (req, res) => {
     try {
@@ -197,51 +202,106 @@ exports.getInvoices = async (req, res) => {
     }
 };
 
+
 exports.getInvoiceById = async (req, res) => {
-    try {
-        const { id } = req.params;
+  try {
+    const { id } = req.params;
 
-        if (!/^\d+$/.test(id) || Number(id) < 1) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid invoice ID"
-            });
-        }
+    const [invoices] = await sequelize.query(`
+      SELECT
+        i.*,
+        s.customer_id,
+        s.plan_id,
+        p.name AS plan_name,
+        pay.id AS payment_id,
+        pay.gateway_payment_id,
+        pay.status AS payment_status
+      FROM invoices i
+      INNER JOIN subscriptions s
+        ON s.id = i.subscription_id
+      INNER JOIN plans p
+        ON p.id = s.plan_id
+      LEFT JOIN payments pay
+        ON pay.invoice_id = i.id
+      WHERE i.id = :id
+      LIMIT 1
+    `, {
+      replacements: { id }
+    });
 
-        const invoice = await sequelize.query(`
-            SELECT
-                i.*,
-                s.customer_id,
-                s.plan_id,
-                p.name AS plan_name
-            FROM invoices i
-            INNER JOIN subscriptions s ON s.id = i.subscription_id
-            INNER JOIN plans p ON p.id = s.plan_id
-            WHERE i.id = :id
-            LIMIT 1
-        `, {
-            replacements: { id },
-            type: QueryTypes.SELECT
-        });
-
-        if (!invoice.length) {
-            return res.status(404).json({
-                success: false,
-                message: "Invoice not found"
-            });
-        }
-
-        return res.json({
-            success: true,
-            data: invoice[0]
-        });
-
-    } catch (error) {
-        console.error("Invoice detail error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to fetch invoice"
-        });
+    if (!invoices.length) {
+      return res.status(404).json({
+        success: false,
+        message: "Invoice not found"
+      });
     }
+
+    const invoice = invoices[0];
+
+    const auditLogs = await AuditLog.findAll({
+      where: {
+        [Op.or]: [
+          {
+            entity_type: "payment",
+            entity_id: String(invoice.payment_id)
+          },
+          {
+            entity_type: "invoice",
+            entity_id: String(invoice.id)
+          },
+          {
+            entity_type: "subscription",
+            entity_id: String(invoice.subscription_id)
+          }
+        ]
+      },
+      order: [["createdAt", "ASC"]]
+    });
+
+    let webhookEvents = [];
+
+    if (invoice.gateway_payment_id) {
+      webhookEvents = await WebhookEvent.findAll({
+        where: {
+          payment_id: invoice.gateway_payment_id
+        },
+        order: [["received_at", "ASC"]]
+      });
+    }
+
+    const auditTimeline = auditLogs.map((log) => ({
+      event_type: log.action,
+      description: `${log.entity_type} status changed from ${
+        log.before_data?.status || "unknown"
+      } to ${log.after_data?.status || "unknown"}`,
+      created_at: log.createdAt,
+      source: "audit"
+    }));
+
+    const webhookTimeline = webhookEvents.map((event) => ({
+      event_type: event.event_type,
+      description: `Gateway event ${event.event_type} - ${event.processing_status}`,
+      created_at: event.received_at,
+      source: "webhook",
+      processing_status: event.processing_status
+    }));
+
+    invoice.timeline = [...auditTimeline, ...webhookTimeline].sort(
+      (a, b) => new Date(a.created_at) - new Date(b.created_at)
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: invoice
+    });
+
+  } catch (error) {
+    console.error("Get invoice details error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch invoice details"
+    });
+  }
 };
+

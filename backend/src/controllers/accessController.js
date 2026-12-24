@@ -57,9 +57,16 @@ exports.getCustomerCommodities = async (req, res) => {
 
         let commodities = latestInvoice.commodities;
 
-        // Handle JSON returned as a string by MySQL.
         if (typeof commodities === "string") {
-            commodities = JSON.parse(commodities);
+            try {
+                commodities = JSON.parse(commodities);
+            } catch {
+                commodities = [];
+            }
+        }
+
+        if (!Array.isArray(commodities)) {
+            commodities = [];
         }
 
         return res.status(200).json({
