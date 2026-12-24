@@ -1,12 +1,12 @@
 # Subscription & Payments Console – Frontend
 
-## Overview
+## 1. Overview
 
-The Subscription & Payments Console is a web-based application for managing customers, subscription plans, subscriptions, invoices, and payment reconciliation.
+The Subscription & Payments Console is a web application for managing customers, subscription plans, subscriptions, invoices, and payment reconciliation.
 
-This frontend is built using React and communicates with the Node.js backend through REST APIs.
+The frontend is built using React and communicates with the Node.js and Express backend through REST APIs.
 
-## Tech Stack
+## 2. Technology Stack
 
 - React
 - Vite
@@ -16,45 +16,44 @@ This frontend is built using React and communicates with the Node.js backend thr
 - Lucide React
 - CSS
 
-## Features
+## 3. Features
 
-### 1. Dashboard
-- View total customers and plans.
+### Dashboard
+- View total customers and subscription plans.
 - View paid and pending invoices.
 - View total paid invoice amount.
 - Display recent invoices.
 
-### 2. Customer Management
+### Customer Management
 - Create customers.
 - View customer list.
 - Update customer details.
 - Delete customers.
 
-### 3. Plans
+### Subscription Plans
 - View available subscription plans.
 - Display plan pricing and supported commodities.
 
-### 4. Subscriptions
-- Create subscriptions for customers.
-- Select available plans.
-- View subscription, invoice, and payment details.
+### Subscriptions
+- Select a customer and subscription plan.
+- Create a subscription.
+- View generated subscription, invoice, and payment details.
 
-### 5. Invoice Management
-- View invoices.
+### Invoice Management
+- View invoices with server-side pagination.
 - Filter by payment status and customer.
 - Filter by date range.
 - Sort invoice records.
-- Navigate through paginated results.
-- View invoice details.
+- View individual invoice details.
 
-### 6. Payment Reconciliation
+### Payment Reconciliation
 - Upload settlement CSV files.
 - Start reconciliation runs.
 - View payment mismatches.
 - Filter mismatches by type.
 - Resolve mismatches with an admin note.
 
-## Project Structure
+## 4. Project Structure
 
 ```text
 frontend/
@@ -79,7 +78,7 @@ frontend/
 └── README.md
 ```
 
-## Installation
+## 5. Installation
 
 Navigate to the frontend directory:
 
@@ -93,17 +92,15 @@ Install dependencies:
 npm install
 ```
 
-## Backend Configuration
+## 6. Backend Configuration
 
-The frontend communicates with the backend running at:
+The frontend communicates with the backend at:
 
 ```text
 http://localhost:5000/api
 ```
 
-API configuration is maintained in:
-
-`src/services/api.js`
+API configuration is maintained in `src/services/api.js`.
 
 ```javascript
 import axios from "axios";
@@ -115,9 +112,9 @@ const api = axios.create({
 export default api;
 ```
 
-Ensure the backend server and MySQL database are running before using the application.
+Make sure the backend server and MySQL database are running before using the application.
 
-## Run the Application
+## 7. Run the Application
 
 Start the Vite development server:
 
@@ -131,27 +128,26 @@ Open the local URL displayed in the terminal, usually:
 http://localhost:5173
 ```
 
-## Application Routes
+## 8. Application Routes
 
 | Route | Description |
 |---|---|
 | `/` | Dashboard |
 | `/customers` | Customer management |
 | `/plans` | Subscription plans |
-| `/subscriptions` | Create and view subscriptions |
+| `/subscriptions` | Create subscriptions |
 | `/invoices` | Invoice management |
 | `/reconciliation` | Settlement reconciliation |
 
-## API Integration
+## 9. API Integration
 
-The frontend uses Axios to communicate with the backend REST APIs.
-
-Main API endpoints:
+The frontend uses Axios to communicate with backend REST APIs.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/api/customers` | List customers |
 | POST | `/api/customers` | Create customer |
+| GET | `/api/customers/:id` | Get customer details |
 | PUT | `/api/customers/:id` | Update customer |
 | DELETE | `/api/customers/:id` | Delete customer |
 | GET | `/api/plans` | List plans |
@@ -162,32 +158,35 @@ Main API endpoints:
 | GET | `/api/reconciliation/mismatches` | List mismatches |
 | PATCH | `/api/reconciliation/mismatches/:id/resolve` | Resolve mismatch |
 
-## Testing
+## 10. Testing
 
-The frontend was manually tested against the running backend APIs.
+The frontend has been manually tested against the backend APIs.
 
-Tested modules:
+Modules covered during testing:
 
 - Dashboard
 - Customer CRUD operations
 - Plans listing
 - Subscription creation
 - Invoice listing, filtering, sorting, and pagination
-- Reconciliation CSV upload and mismatch management
+- Reconciliation interface and API integration
 
-Access and Webhook API testing are handled separately as backend testing.
+Backend webhook and invoice API tests are maintained separately in the backend project.
 
-## Notes
+## 11. Notes and Limitations
 
-- The application requires the backend API and MySQL database to be running.
-- Payment processing uses the backend's mock payment gateway.
-- Invoice amounts are displayed in major currency units after conversion from minor units.
-- Reconciliation requires a valid settlement CSV file with the expected columns.
+- The backend API and MySQL database must be running.
+- Payment processing uses a mock payment gateway.
+- Invoice amounts are stored in minor units and converted for display.
+- Reconciliation requires a CSV file with the expected columns.
+- The frontend uses the backend's REST API rather than directly accessing the database.
 
-## Future Improvements
+## 12. Future Improvements
 
 - Authentication and role-based access.
-- Improved dashboard analytics.
-- Better error and loading states.
-- Responsive UI enhancements.
 - Automated frontend tests.
+- Improved dashboard analytics.
+- Enhanced loading, empty, and error states.
+- Responsive UI improvements.
+- Payment status polling or real-time updates without manual refresh.
+
